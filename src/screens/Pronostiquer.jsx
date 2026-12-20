@@ -5,10 +5,12 @@ import { savePronostic } from "../lib/db";
 
 function resumeReponse(q, r) {
   if (r === undefined || r === null || r === "") return null;
+  // Une liste vide est une vraie réponse — « aucun candidat de cette famille ne sera
+  // en lice » — et non une absence de réponse : il faut donc l'afficher.
   return Array.isArray(r)
     ? r.length
       ? r.join(", ")
-      : null
+      : "aucun candidat"
     : q.type === "numerique" && typeof r === "number"
     ? r + (q.numeriqueEntier ? "" : " %")
     : q.type === "candidat_score" && r && typeof r === "object"
@@ -51,6 +53,10 @@ function reponseCompatible(q, reponse, options) {
   if (reponse === null || reponse === undefined) return null;
   if (q.type === "choix_multiple") {
     if (!Array.isArray(reponse)) return null;
+    // « Aucun candidat » se reprend tel quel. En revanche, si le joueur avait coché des
+    // noms et qu'aucun n'existe plus, on ne reprend rien plutôt que de transformer son
+    // pronostic en « aucun », qui veut dire autre chose.
+    if (reponse.length === 0) return [];
     const garde = reponse.filter((v) => options.includes(v));
     return garde.length ? garde : null;
   }
@@ -183,7 +189,7 @@ function QuestionCard({ q, index, data, me, session, onSave }) {
     ? (reponse === "" ? null : Number(reponse)) !== (existing?.reponse ?? null)
     : reponse !== (existing?.reponse ?? "");
   const peutValider = isMulti
-    ? reponse.length > 0
+    ? true // ne rien cocher est une réponse valable : « aucun candidat de cette famille »
     : q.type === "numerique"
     ? reponse === "" || !isNaN(Number(reponse)) // vide accepté : "je passe, ce scénario ne se produira pas selon moi"
     : q.type === "texte" || q.type === "texte_pari"
@@ -201,7 +207,11 @@ function QuestionCard({ q, index, data, me, session, onSave }) {
         </span>
         <div className="flex-1">
           <p style={{ color: COLORS.paper }} className="text-sm font-medium">{q.libelle}</p>
-          {isMulti && <p className="text-xs mt-0.5" style={{ color: COLORS.paperDim }}>Plusieurs réponses possibles</p>}
+          {isMulti && (
+            <p className="text-xs mt-0.5" style={{ color: COLORS.paperDim }}>
+              Plusieurs réponses possibles — ou aucune, si vous pensez que personne de cette famille ne sera candidat.
+            </p>
+          )}
           {q.type !== "texte" && (
             <p className="text-xs mt-1" style={{ color: COLORS.paperDim, fontFamily: "'IBM Plex Mono', monospace" }}>
               {q.points} pts{q.resultatAttendu ? ` · résultat : ${q.resultatAttendu}` : " · résultat à la clôture de cette session"}
@@ -295,7 +305,13 @@ function QuestionCard({ q, index, data, me, session, onSave }) {
       )}
 
       <Button onClick={valider} disabled={!peutValider || (!!existing && !dirty)} className="mb-2">
-        {existing && !dirty ? "✓ Réponse enregistrée" : isMulti ? `Confirmer et valider (${reponse.length})` : "Confirmer et valider"}
+        {existing && !dirty
+          ? "✓ Réponse enregistrée"
+          : isMulti
+          ? reponse.length === 0
+            ? "Valider : aucun candidat de cette famille"
+            : `Confirmer et valider (${reponse.length})`
+          : "Confirmer et valider"}
       </Button>
 
       {q.avecProbabilite && q.type !== "texte" && q.type !== "choix_multiple" && (

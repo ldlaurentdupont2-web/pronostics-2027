@@ -916,7 +916,9 @@ function AdminResultats({ data }) {
             const affiche = r.resultat && typeof r.resultat === "object" && r.resultat.annulee
               ? "sans objet (0 pt pour tout le monde)"
               : Array.isArray(r.resultat)
-              ? r.resultat.join(", ")
+              ? r.resultat.length
+                ? r.resultat.join(", ")
+                : "aucun candidat"
               : r.resultat && typeof r.resultat === "object"
               ? `${r.resultat.candidat} (${r.resultat.score} %)`
               : r.resultat;
@@ -962,7 +964,7 @@ function ResultatCard({ q, data }) {
 
   const BoutonSansObjet = () => (
     <button onClick={() => setResultat(q.id, { annulee: true })} className="text-xs mt-2" style={{ color: COLORS.paperDim }}>
-      Cette question ne peut pas se résoudre (ex. aucun candidat de cette famille) → marquer sans objet, 0 pt pour tout le monde
+      Cette question ne peut pas être tranchée (mal posée, événement annulé, critère devenu impossible à vérifier) → marquer sans objet, 0 pt pour tout le monde
     </button>
   );
 
@@ -1040,9 +1042,19 @@ function ResultatCard({ q, data }) {
           : options.map((opt) => <OptionButton key={opt} val={opt} label={opt} />)}
       </div>
       {isMulti && (
-        <Button onClick={() => setResultat(q.id, selected)} disabled={selected.length === 0}>
-          Valider ce résultat ({selected.length} sélectionné{selected.length > 1 ? "s" : ""})
-        </Button>
+        <>
+          <Button onClick={() => setResultat(q.id, selected)}>
+            {selected.length === 0
+              ? "Valider : aucun candidat de cette famille"
+              : `Valider ce résultat (${selected.length} sélectionné${selected.length > 1 ? "s" : ""})`}
+          </Button>
+          {selected.length === 0 && (
+            <p className="text-xs mt-2" style={{ color: COLORS.paperDim }}>
+              Ne rien cocher est un résultat à part entière : les joueurs qui avaient parié « aucun candidat »
+              décrochent le bonus de liste exacte, les autres perdent 2 pts par nom coché à tort.
+            </p>
+          )}
+        </>
       )}
       <BoutonSansObjet />
     </Card>
@@ -1225,10 +1237,12 @@ function AdminParticipants({ data }) {
 
 function resumeReponseAdmin(q, r) {
   if (r === undefined || r === null || r === "") return "—";
+  // Liste vide : le joueur a bien répondu, en pariant que personne de cette famille
+  // ne sera candidat. À ne pas confondre avec une absence de réponse.
   return Array.isArray(r)
     ? r.length
       ? r.join(", ")
-      : "—"
+      : "aucun candidat"
     : q.type === "numerique" && typeof r === "number"
     ? r + (q.numeriqueEntier ? "" : " %")
     : q.type === "candidat_score" && r && typeof r === "object"
