@@ -3,7 +3,8 @@ import { supabase } from "./supabaseClient";
 /* ---------- mapping colonnes DB (snake_case) -> objets app (camelCase) ---------- */
 
 const mapParticipant = (r) => ({ id: r.id, userId: r.user_id, nom: r.nom, isAdmin: r.is_admin });
-const mapLigue = (r) => ({ id: r.id, nom: r.nom, code: r.code });
+// premiereSessionId : tour de démarrage de la ligue, qui borne le comptage des points.
+const mapLigue = (r) => ({ id: r.id, nom: r.nom, code: r.code, premiereSessionId: r.premiere_session_id });
 const mapAdhesion = (r) => ({ id: r.id, participantId: r.participant_id, ligueId: r.ligue_id });
 const mapFamille = (r) => ({ id: r.id, nom: r.nom });
 const mapCandidat = (r) => ({ id: r.id, nom: r.nom, familleId: r.famille_id, statut: r.statut, photoUrl: r.photo_url });

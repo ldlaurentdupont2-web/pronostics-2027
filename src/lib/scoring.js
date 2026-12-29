@@ -132,7 +132,25 @@ export function pointsEcartNumerique(pointsMax, reponseValeur, resultatValeur) {
   return { pts, ecart, coeffEcart };
 }
 
-export function scoreForParticipant(participantId, data) {
+// Les tours qui comptent pour une ligue : ceux qui clôturent à partir de son tour de
+// démarrage (ligues.premiere_session_id, posé par un trigger à la première adhésion).
+// Une ligue créée en décembre ne récupère donc ni les points ni les malus de novembre.
+// Sans tour de démarrage connu, on garde tout : mieux vaut un comptage large qu'un
+// classement vide.
+export function sessionsDeLaLigue(ligueId, data) {
+  const ligue = data.ligues?.find((l) => l.id === ligueId);
+  const premiere = ligue && data.sessions.find((s) => s.id === ligue.premiereSessionId);
+  if (!premiere) return data.sessions;
+  const debut = new Date(premiere.cloture);
+  return data.sessions.filter((s) => new Date(s.cloture) >= debut);
+}
+
+// ligueId est optionnel : sans lui, le score porte sur tous les tours (historique d'un
+// joueur toutes ligues confondues). Avec lui, il est borné au démarrage de la ligue.
+export function scoreForParticipant(participantId, data, ligueId) {
+  const sessionsOk = ligueId ? new Set(sessionsDeLaLigue(ligueId, data).map((s) => s.id)) : null;
+  const compte = (q) => !sessionsOk || sessionsOk.has(q.sessionId);
+
   let total = 0;
   const detail = [];
   data.pronostics
@@ -140,6 +158,7 @@ export function scoreForParticipant(participantId, data) {
     .forEach((p) => {
       const q = data.questions.find((x) => x.id === p.questionId);
       if (!q) return;
+      if (!compte(q)) return;
       const res = data.resultats.find((r) => r.questionId === q.id);
       if (!res) return;
       if (res.resultat && typeof res.resultat === "object" && res.resultat.annulee) return; // question sans objet : 0 pt pour tout le monde
@@ -228,7 +247,7 @@ export function scoreForParticipant(participantId, data) {
   // liste donnée est EXACTEMENT le résultat officiel (ni oubli, ni erreur), en plus du score net
   // habituel ±2/candidat. Si TOUTES les questions ainsi marquées d'une même session sont exactes,
   // +8 pts de super bonus supplémentaire.
-  const familyQuestions = data.questions.filter((q) => isFamilyBlockQuestion(q, data));
+  const familyQuestions = data.questions.filter((q) => isFamilyBlockQuestion(q, data) && compte(q));
   const bySession = {};
   familyQuestions.forEach((q) => {
     bySession[q.sessionId] = bySession[q.sessionId] || [];

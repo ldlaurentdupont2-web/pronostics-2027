@@ -10,7 +10,7 @@ export default function Classement({ data, me, ligueId, onQuitterLigue }) {
   const [inviteOpen, setInviteOpen] = useState(false);
 
   const members = ligueId ? ligueMembers(ligueId, data) : [];
-  const ranking = members.map((p) => ({ p, ...scoreForParticipant(p.id, data) })).sort((a, b) => b.total - a.total);
+  const ranking = members.map((p) => ({ p, ...scoreForParticipant(p.id, data, ligueId) })).sort((a, b) => b.total - a.total);
 
   const echeances = useMemo(() => {
     return [...data.echeances].sort((a, b) => {
