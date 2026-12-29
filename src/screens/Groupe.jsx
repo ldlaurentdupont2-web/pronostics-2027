@@ -1,10 +1,17 @@
 import React from "react";
 import { Card, COLORS } from "../components/ui";
+import { ligueMembers } from "../lib/scoring";
 
-export default function Groupe({ data }) {
+export default function Groupe({ data, ligueId }) {
+  // Les tendances ne comptent que les réponses des membres de la ligue affichée.
+  const membreIds = new Set(ligueMembers(ligueId, data).map((p) => p.id));
+
   const closedQuestions = data.questions.filter((q) => {
     const s = data.sessions.find((x) => x.id === q.sessionId);
-    return s?.statut === "close" && q.type !== "texte" && q.type !== "numerique" && q.type !== "candidat_score" && q.type !== "texte_pari";
+    if (s?.statut !== "close") return false;
+    if (q.type === "texte" || q.type === "numerique" || q.type === "candidat_score" || q.type === "texte_pari") return false;
+    // Inutile d'afficher une question à laquelle personne de la ligue n'a répondu.
+    return data.pronostics.some((p) => p.questionId === q.id && membreIds.has(p.participantId));
   });
 
   if (closedQuestions.length === 0)
@@ -13,7 +20,7 @@ export default function Groupe({ data }) {
   return (
     <div className="flex flex-col gap-3">
       {closedQuestions.map((q) => {
-        const reps = data.pronostics.filter((p) => p.questionId === q.id);
+        const reps = data.pronostics.filter((p) => p.questionId === q.id && membreIds.has(p.participantId));
         const counts = {};
         reps.forEach((r) => {
           counts[r.reponse] = (counts[r.reponse] || 0) + 1;

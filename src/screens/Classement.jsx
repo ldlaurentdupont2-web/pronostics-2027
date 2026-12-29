@@ -5,9 +5,8 @@ import { fmtDateTime } from "../lib/format";
 import { scoreForParticipant, ligueMembers } from "../lib/scoring";
 import { leaveLigue, addCommentaire } from "../lib/db";
 
-export default function Classement({ data, me }) {
-  const mesLigueIds = data.adhesions.filter((a) => a.participantId === me.id).map((a) => a.ligueId);
-  const [ligueId, setLigueId] = useState(mesLigueIds[0] || "");
+// La ligue n'est plus choisie ici : ClassementGroupe la tient pour les quatre sous-onglets.
+export default function Classement({ data, me, ligueId, onQuitterLigue }) {
   const [inviteOpen, setInviteOpen] = useState(false);
 
   const members = ligueId ? ligueMembers(ligueId, data) : [];
@@ -24,35 +23,7 @@ export default function Classement({ data, me }) {
 
   return (
     <div className="flex flex-col gap-3">
-      {mesLigueIds.length === 0 ? (
-        <Card>
-          <p className="text-sm" style={{ color: COLORS.paperDim }}>
-            Vous n'appartenez à aucune ligue pour l'instant — rendez-vous sur l'onglet Accueil pour en rejoindre une avec un code, ou pour créer la vôtre.
-          </p>
-        </Card>
-      ) : (
-        <>
-          <div className="flex gap-2 overflow-x-auto pb-1">
-            {data.ligues
-              .filter((l) => mesLigueIds.includes(l.id))
-              .map((l) => (
-                <button
-                  key={l.id}
-                  onClick={() => setLigueId(l.id)}
-                  className="px-3 py-1.5 rounded-full text-xs whitespace-nowrap"
-                  style={{
-                    background: ligueId === l.id ? COLORS.gold : "transparent",
-                    color: ligueId === l.id ? COLORS.ink800 : COLORS.paperDim,
-                    border: `1px solid ${ligueId === l.id ? COLORS.gold : COLORS.ink600}`,
-                    fontWeight: ligueId === l.id ? 600 : 400,
-                  }}
-                >
-                  {l.nom}
-                </button>
-              ))}
-          </div>
-
-          {ligueId && (
+      {ligueId && (
             <Card>
               <div className="flex items-center justify-between mb-1">
                 <h3 style={{ fontFamily: "'Fraunces', serif", color: COLORS.paper, fontSize: 18, fontWeight: 600 }}>
@@ -61,7 +32,7 @@ export default function Classement({ data, me }) {
                 <button
                   onClick={async () => {
                     await leaveLigue(me.id, ligueId);
-                    setLigueId("");
+                    onQuitterLigue?.();
                   }}
                   className="text-xs shrink-0"
                   style={{ color: COLORS.danger }}
@@ -96,9 +67,7 @@ export default function Classement({ data, me }) {
             </Card>
           )}
 
-          {ligueId && <CommentairesLigue data={data} me={me} ligueId={ligueId} />}
-        </>
-      )}
+      {ligueId && <CommentairesLigue data={data} me={me} ligueId={ligueId} />}
 
       {echeances.length > 0 && (
         <Card>

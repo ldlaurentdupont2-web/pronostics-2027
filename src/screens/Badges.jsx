@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React from "react";
 import { Card, COLORS } from "../components/ui";
 import { badgePrecision, badgeVisionnaire, badgeSerie, badgeSurprise, badgeChampion } from "../lib/badges";
 
@@ -28,42 +28,10 @@ function description(key, r) {
   }
 }
 
-export default function Badges({ data, me }) {
-  const mesLigueIds = data.adhesions.filter((a) => a.participantId === me.id).map((a) => a.ligueId);
-  const [ligueId, setLigueId] = useState(mesLigueIds[0] || "");
-
-  if (mesLigueIds.length === 0) {
-    return (
-      <Card>
-        <p className="text-sm" style={{ color: COLORS.paperDim }}>
-          Rejoignez ou créez une ligue depuis l'Accueil pour voir apparaître les récompenses.
-        </p>
-      </Card>
-    );
-  }
-
+// La ligue vient de ClassementGroupe : le sélecteur est commun aux quatre sous-onglets.
+export default function Badges({ data, ligueId }) {
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex gap-2 overflow-x-auto pb-1">
-        {data.ligues
-          .filter((l) => mesLigueIds.includes(l.id))
-          .map((l) => (
-            <button
-              key={l.id}
-              onClick={() => setLigueId(l.id)}
-              className="px-3 py-1.5 rounded-full text-xs whitespace-nowrap"
-              style={{
-                background: ligueId === l.id ? COLORS.gold : "transparent",
-                color: ligueId === l.id ? COLORS.ink800 : COLORS.paperDim,
-                border: `1px solid ${ligueId === l.id ? COLORS.gold : COLORS.ink600}`,
-                fontWeight: ligueId === l.id ? 600 : 400,
-              }}
-            >
-              {l.nom}
-            </button>
-          ))}
-      </div>
-
       {DEFINITIONS.map(({ key, emoji, titre, calc }) => {
         const r = ligueId ? calc(ligueId, data) : null;
         return (

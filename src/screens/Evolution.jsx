@@ -1,16 +1,20 @@
 import React, { useMemo } from "react";
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from "recharts";
 import { Card, COLORS } from "../components/ui";
+import { ligueMembers } from "../lib/scoring";
 
 // Palette pour distinguer les répondants sur les courbes (indépendante de AVATAR_PALETTE,
 // pensée pour rester lisible sur fond clair avec plusieurs lignes superposées).
 const LIGNE_COULEURS = [COLORS.gold, COLORS.verified, "#8B6BAF", COLORS.danger, "#5B8FB9", "#C77B3E", "#4E8C7C", "#A15C8C"];
 
-export default function Evolution({ data }) {
+export default function Evolution({ data, ligueId }) {
   // Une question est "récurrente" si le même libellé apparaît dans au moins 2 sessions
   // différentes (ex. les questions de score au 1er tour, reposées identiques chaque mois).
   // On ne trace que les types dont la réponse est un nombre exploitable en courbe.
   const groupes = useMemo(() => {
+    // Seuls les membres de la ligue affichée sont tracés : sinon les courbes mélangent
+    // les joueurs de toutes les ligues.
+    const membreIds = new Set(ligueMembers(ligueId, data).map((p) => p.id));
     const byLibelle = {};
     data.questions.forEach((q) => {
       if (q.type !== "numerique" && q.type !== "candidat_score") return;
@@ -27,7 +31,9 @@ export default function Evolution({ data }) {
 
         const participantIds = new Set();
         sorted.forEach(({ q }) => {
-          data.pronostics.filter((p) => p.questionId === q.id).forEach((p) => participantIds.add(p.participantId));
+          data.pronostics
+            .filter((p) => p.questionId === q.id && membreIds.has(p.participantId))
+            .forEach((p) => participantIds.add(p.participantId));
         });
         const participants = [...participantIds].map((id) => data.participants.find((p) => p.id === id)).filter(Boolean);
         if (participants.length === 0) return null;
@@ -45,7 +51,7 @@ export default function Evolution({ data }) {
         return { libelle, participants, chartData };
       })
       .filter(Boolean);
-  }, [data.questions, data.sessions, data.pronostics, data.participants]);
+  }, [data.questions, data.sessions, data.pronostics, data.participants, data.adhesions, ligueId]);
 
   if (groupes.length === 0) {
     return (
