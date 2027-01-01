@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { Card, COLORS } from "../components/ui";
-import { reponsesEgales, normaliseNom, nomsRessemblent, ligueMembers, pointsEcartNumerique } from "../lib/scoring";
+import { reponsesEgales, normaliseNom, nomsRessemblent, ligueMembers, pointsEcartNumerique, sessionsDeLaLigue } from "../lib/scoring";
+import { sessionTerminee } from "./Pronostiquer";
 
 function afficheReponse(q, r) {
   if (r && typeof r === "object" && r.annulee) return "sans objet";
@@ -61,7 +62,13 @@ export default function Historique({ data, me }) {
   const [ligueId, setLigueId] = useState(mesLigueIds[0] || "");
   const [ouvertes, setOuvertes] = useState({});
 
-  const closedSessions = data.sessions.filter((s) => s.statut === "close").sort((a, b) => new Date(b.cloture) - new Date(a.cloture));
+  // Un tour entre dans l'historique dès que sa clôture est passée, sans attendre une
+  // action de l'admin. Et on s'arrête au tour de démarrage de la ligue : une ligue créée
+  // en décembre n'a pas à voir une page de « sans réponse » pour novembre.
+  const sessionsOk = ligueId ? new Set(sessionsDeLaLigue(ligueId, data).map((s) => s.id)) : null;
+  const closedSessions = data.sessions
+    .filter((s) => sessionTerminee(s) && (!sessionsOk || sessionsOk.has(s.id)))
+    .sort((a, b) => new Date(b.cloture) - new Date(a.cloture));
 
   if (closedSessions.length === 0) return <Card><p className="text-sm" style={{ color: COLORS.paperDim }}>Aucune session close pour l'instant.</p></Card>;
 

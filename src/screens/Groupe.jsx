@@ -1,6 +1,7 @@
 import React from "react";
 import { Card, COLORS } from "../components/ui";
 import { ligueMembers } from "../lib/scoring";
+import { sessionTerminee } from "./Pronostiquer";
 
 export default function Groupe({ data, ligueId }) {
   // Les tendances ne comptent que les réponses des membres de la ligue affichée.
@@ -8,7 +9,7 @@ export default function Groupe({ data, ligueId }) {
 
   const closedQuestions = data.questions.filter((q) => {
     const s = data.sessions.find((x) => x.id === q.sessionId);
-    if (s?.statut !== "close") return false;
+    if (!s || !sessionTerminee(s)) return false;
     if (q.type === "texte" || q.type === "numerique" || q.type === "candidat_score" || q.type === "texte_pari") return false;
     // Inutile d'afficher une question à laquelle personne de la ligue n'a répondu.
     return data.pronostics.some((p) => p.questionId === q.id && membreIds.has(p.participantId));

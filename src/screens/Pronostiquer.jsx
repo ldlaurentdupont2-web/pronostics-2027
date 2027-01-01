@@ -25,8 +25,17 @@ function resumeReponse(q, r) {
 // alors que l'enregistrement échouerait.
 export function sessionCourante(sessions) {
   return [...sessions]
-    .filter((s) => s.statut !== "close" && new Date(s.cloture) > new Date())
+    .filter((s) => !sessionTerminee(s))
     .sort((a, b) => new Date(a.cloture) - new Date(b.cloture))[0];
+}
+
+// Définition unique de « ce tour est terminé », pour l'Historique, les Tendances du groupe
+// et l'Admin. Le champ statut ne bascule jamais tout seul quand la date passe : s'y fier
+// seul laissait les tours expirés hors de l'historique tant que l'admin n'avait pas
+// cliqué « Clôturer maintenant ». La date fait foi ; statut ne sert plus qu'à fermer un
+// tour en avance.
+export function sessionTerminee(s) {
+  return s.statut === "close" || new Date(s.cloture) <= new Date();
 }
 
 // Cherche la réponse donnée par le joueur à une question IDENTIQUE (même libellé,

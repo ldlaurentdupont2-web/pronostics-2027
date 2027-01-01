@@ -7,7 +7,7 @@ import { CANDIDATOR_IMPORT } from "../lib/candidatorImport";
 // Même règle que l'écran de jeu : le tour jouable est celui dont la clôture est la plus
 // proche parmi ceux qui ne sont pas clos. On importe la fonction plutôt que de la
 // recopier, pour que les deux écrans ne puissent pas diverger.
-import { sessionCourante } from "./Pronostiquer";
+import { sessionCourante, sessionTerminee } from "./Pronostiquer";
 import {
   addLigue,
   addCandidat,
@@ -353,7 +353,7 @@ function AdminSessions({ data }) {
     if (isNaN(d.getTime())) return "Date invalide.";
     if (d <= new Date()) return "Cette date est déjà passée : le tour restera fermé.";
     const concurrent = data.sessions
-      .filter((x) => x.id !== s.id && x.statut !== "close" && new Date(x.cloture) > new Date() && new Date(x.cloture) < d)
+      .filter((x) => x.id !== s.id && !sessionTerminee(x) && new Date(x.cloture) < d)
       .sort((a, b) => new Date(a.cloture) - new Date(b.cloture))[0];
     if (concurrent) return `« ${concurrent.titre} » clôture avant cette date : c'est ce tour-là qui sera jouable, pas celui-ci.`;
     return "";
@@ -394,7 +394,7 @@ function AdminSessions({ data }) {
   // jouable, « à venir » pour tous les suivants.
   const courante = sessionCourante(data.sessions);
   const etat = (s) => {
-    if (s.statut === "close" || new Date(s.cloture) <= new Date()) return "terminee";
+    if (sessionTerminee(s)) return "terminee";
     return courante && s.id === courante.id ? "en_cours" : "a_venir";
   };
 
@@ -1347,7 +1347,7 @@ function AdminSuivi({ data }) {
                 {s.titre}{" "}
                 {courante?.id === s.id
                   ? "(en cours)"
-                  : s.statut === "close" || new Date(s.cloture) <= new Date()
+                  : sessionTerminee(s)
                   ? "(terminé)"
                   : "(à venir)"}
               </option>
