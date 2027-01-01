@@ -303,6 +303,17 @@ export async function closeSession(id) {
   if (error) throw error;
 }
 
+// Déplacer la clôture d'un tour à la main (prolongation accordée à des retardataires,
+// report d'un tour…). Si la nouvelle date est dans le futur, on remet le statut à
+// "ouverte" : un tour clos à la main resterait sinon fermé malgré la nouvelle date,
+// et la prolongation ne servirait à rien.
+export async function updateSessionCloture(id, clotureIso) {
+  const patch = { cloture: clotureIso };
+  if (new Date(clotureIso) > new Date()) patch.statut = "ouverte";
+  const { error } = await supabase.from("sessions").update(patch).eq("id", id);
+  if (error) throw error;
+}
+
 export async function openSession(id) {
   const { error } = await supabase.from("sessions").update({ statut: "ouverte" }).eq("id", id);
   if (error) throw error;

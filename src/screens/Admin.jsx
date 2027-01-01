@@ -17,6 +17,7 @@ import {
   upsertCandidatsBulk,
   createSession,
   closeSession,
+  updateSessionCloture,
   deleteSession,
   addQuestion,
   updateQuestion,
@@ -326,6 +327,49 @@ function AdminSessions({ data }) {
   const [cloture, setCloture] = useState(defaultCloture());
   const [err, setErr] = useState("");
 
+  // Déplacement à la main de la clôture d'un tour existant.
+  const [editCloture, setEditCloture] = useState(null);
+  const [nouvelleCloture, setNouvelleCloture] = useState("");
+  const [clotureErr, setClotureErr] = useState("");
+
+  const toLocalInput = (iso) => {
+    const d = new Date(iso);
+    d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
+    return d.toISOString().slice(0, 16);
+  };
+
+  const startEditCloture = (s) => {
+    setEditCloture(s.id);
+    setNouvelleCloture(toLocalInput(s.cloture));
+    setClotureErr("");
+  };
+
+  // Le piège : prolonger un tour au-delà de la clôture d'un autre tour encore ouvert ne
+  // le rend pas jouable pour autant, puisque c'est toujours la clôture la plus proche
+  // qui gagne. Mieux vaut le dire avant d'enregistrer qu'après.
+  const avertissementCloture = (s, valeur) => {
+    if (!valeur) return "";
+    const d = new Date(valeur);
+    if (isNaN(d.getTime())) return "Date invalide.";
+    if (d <= new Date()) return "Cette date est déjà passée : le tour restera fermé.";
+    const concurrent = data.sessions
+      .filter((x) => x.id !== s.id && x.statut !== "close" && new Date(x.cloture) > new Date() && new Date(x.cloture) < d)
+      .sort((a, b) => new Date(a.cloture) - new Date(b.cloture))[0];
+    if (concurrent) return `« ${concurrent.titre} » clôture avant cette date : c'est ce tour-là qui sera jouable, pas celui-ci.`;
+    return "";
+  };
+
+  const saveCloture = async (s) => {
+    if (!nouvelleCloture) return;
+    try {
+      await updateSessionCloture(s.id, new Date(nouvelleCloture).toISOString());
+      setEditCloture(null);
+      setClotureErr("");
+    } catch (e) {
+      setClotureErr("La sauvegarde a échoué : " + (e?.message || "erreur inconnue"));
+    }
+  };
+
   const create = async () => {
     if (!titre.trim()) {
       setErr("Donnez un titre à la session.");
@@ -412,10 +456,40 @@ function AdminSessions({ data }) {
                   moyen d'avancer avant la date prévue. */}
               {e === "en_cours" && <Button variant="danger" onClick={() => closeSession(s.id)}>Clôturer maintenant</Button>}
               {e === "en_cours" && <Button variant="ghost" onClick={() => setRelanceSession(s)}>Relancer</Button>}
+              {/* Disponible même sur un tour terminé : c'est justement le cas d'une
+                  prolongation accordée après coup. */}
+              <Button variant="ghost" onClick={() => (editCloture === s.id ? setEditCloture(null) : startEditCloture(s))}>
+                {editCloture === s.id ? "Annuler" : e === "terminee" ? "Rouvrir / changer la clôture" : "Changer la clôture"}
+              </Button>
               {questionsCount === 0 && (
                 <Button variant="danger" onClick={() => deleteSession(s.id)}>Supprimer (session vide)</Button>
               )}
             </div>
+
+            {editCloture === s.id && (
+              <div className="mb-3 rounded-xl px-3 py-3" style={{ background: COLORS.ink900, border: `1px solid ${COLORS.ink700}` }}>
+                <Field label="Nouvelle date de clôture">
+                  <input
+                    type="datetime-local"
+                    style={inputStyle}
+                    value={nouvelleCloture}
+                    onChange={(ev) => { setNouvelleCloture(ev.target.value); setClotureErr(""); }}
+                  />
+                </Field>
+                {avertissementCloture(s, nouvelleCloture) && (
+                  <p className="text-xs mb-2" style={{ color: COLORS.gold }}>{avertissementCloture(s, nouvelleCloture)}</p>
+                )}
+                {clotureErr && <p className="text-xs mb-2" style={{ color: COLORS.danger }}>{clotureErr}</p>}
+                <p className="text-xs mb-2" style={{ color: COLORS.paperDim }}>
+                  Une date future rouvre le tour aux pronostics. Les réponses déjà enregistrées sont conservées.
+                </p>
+                <div className="flex gap-2">
+                  <Button onClick={() => saveCloture(s)} disabled={!nouvelleCloture}>Enregistrer la clôture</Button>
+                  <Button variant="ghost" onClick={() => setEditCloture(null)}>Annuler</Button>
+                </div>
+              </div>
+            )}
+
             {editingSession === s.id && <QuestionEditor session={s} data={data} />}
           </Card>
         );
